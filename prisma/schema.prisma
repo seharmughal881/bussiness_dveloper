@@ -1,0 +1,422 @@
+// Codlinx BD — initial schema
+// Mirrors the shape of lib/types.ts so existing API handlers can be
+// migrated off lib/mock.ts one-by-one.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Prisma 7 moved the connection URL out of the schema — it now lives in
+// prisma.config.ts (datasource.url). Don't add `url` back here.
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  super_admin
+  admin
+  bd
+  developer
+}
+
+enum Availability {
+  Available
+  Limited
+  Booked
+}
+
+enum ProfileStatus {
+  Active
+  Inactive
+}
+
+enum ApplicationStatus {
+  Applied
+  Viewed
+  RecruiterResponded
+  ScreeningScheduled
+  InterviewScheduled
+  Rejected
+  OfferReceived
+  Closed
+  Ghosted
+}
+
+enum LeadStage {
+  NewLead
+  Contacted
+  Screening
+  TechnicalInterview
+  ClientInterview
+  FinalRound
+  Offer
+  Won
+  Lost
+}
+
+enum LeadPriority {
+  Low
+  Medium
+  High
+}
+
+enum WorkMode {
+  Remote
+  Hybrid
+  Onsite
+}
+
+enum InterviewType {
+  Screening
+  Technical
+  Client
+  Final
+}
+
+enum InterviewStatus {
+  Scheduled
+  Completed
+  Cancelled
+}
+
+enum CommChannel {
+  Email
+  LinkedIn
+  Call
+  WhatsApp
+  SMS
+}
+
+enum CommDirection {
+  outbound
+  inbound
+}
+
+enum GoalPeriod {
+  Daily
+  Weekly
+  Monthly
+}
+
+enum GoalStatus {
+  OnTrack
+  AtRisk
+  Behind
+  Completed
+}
+
+enum ActivityType {
+  Application
+  Lead
+  Interview
+  Email
+  Linkedin
+  Call
+  FollowUp
+}
+
+enum NotificationType {
+  Interview
+  Lead
+  Goal
+  System
+  FollowUp
+}
+
+enum FileType {
+  Resume
+  CoverLetter
+  Screenshot
+  OfferLetter
+  Note
+}
+
+// --- Auth.js (NextAuth) core models ---------------------------------------
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  // Credentials-provider password (null for OAuth-only users)
+  passwordHash  String?
+  role          Role      @default(bd)
+  team          String?
+  avatarColor   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts        Account[]
+  sessions        Session[]
+  applicationsBy  Application[] @relation("AppliedBy")
+  leadsAssigned   Lead[]        @relation("AssignedDev")
+  interviewsOwned Interview[]   @relation("InterviewDeveloper")
+  activityEvents  ActivityLog[] @relation("ActivityActor")
+  notifications   Notification[] @relation("UserNotifications")
+  filesUploaded   FileItem[]    @relation("FileUploader")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// --- Domain models --------------------------------------------------------
+model Profile {
+  id              String        @id @default(cuid())
+  name            String
+  nationality     String
+  email           String        @unique
+  phone           String
+  linkedinUrl     String
+  portfolioUrl    String
+  skills          String[]
+  experienceYears Int
+  availability    Availability  @default(Available)
+  hourlyRate      Int
+  timezone        String
+  status          ProfileStatus @default(Active)
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  applications Application[]
+  leads        Lead[]
+  interviews   Interview[]
+  files        FileItem[]
+}
+
+model Application {
+  id          String            @id @default(cuid())
+  company     String
+  jobTitle    String
+  portal      String
+  jobUrl      String
+  location    String
+  workMode    WorkMode
+  salary      String
+  techStack   String[]
+  status      ApplicationStatus @default(Applied)
+  notes       String?
+  appliedAt   DateTime          @default(now())
+
+  profileId   String
+  profile     Profile           @relation(fields: [profileId], references: [id])
+  appliedById String?
+  appliedBy   User?             @relation("AppliedBy", fields: [appliedById], references: [id])
+
+  @@index([profileId])
+  @@index([status])
+  @@index([portal])
+}
+
+model Lead {
+  id             String       @id @default(cuid())
+  company        String
+  contactName    String
+  contactEmail   String
+  contactPhone   String?
+  stage          LeadStage    @default(NewLead)
+  priority       LeadPriority @default(Medium)
+  estimatedValue Int          @default(0)
+  tags           String[]
+  notes          String?
+  lastActivity   DateTime     @default(now())
+  nextFollowUp   DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  profileId     String
+  profile       Profile @relation(fields: [profileId], references: [id])
+  assignedDevId String?
+  assignedDev   User?   @relation("AssignedDev", fields: [assignedDevId], references: [id])
+
+  comms CommLog[]
+
+  @@index([stage])
+  @@index([profileId])
+}
+
+model CommLog {
+  id        String        @id @default(cuid())
+  channel   CommChannel
+  direction CommDirection
+  subject   String?
+  preview   String
+  by        String
+  at        DateTime      @default(now())
+  createdAt DateTime      @default(now())
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([at])
+}
+
+// Google Calendar push-notification channel state.
+//
+// Each row represents an active events.watch subscription on a single
+// calendar. Google delivers change notifications to /api/calendar-webhook
+// referencing the `id` (channel id) and `resourceId`. `syncToken` is the
+// nextSyncToken returned by events.list — used for incremental pulls so
+// we never re-fetch the entire calendar after the first sync.
+model CalendarWatch {
+  id         String   @id // channel id we generate (uuid) and pass to Google
+  calendarId String
+  resourceId String   // Google's opaque pointer (X-Goog-Resource-Id)
+  expiration DateTime
+  syncToken  String?  // nextSyncToken from the most recent successful pull
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([calendarId])
+}
+
+model Interview {
+  id           String          @id @default(cuid())
+  title        String
+  company      String
+  start        DateTime
+  end          DateTime
+  meetingLink  String
+  type         InterviewType
+  round        Int             @default(1)
+  timezone     String
+  status       InterviewStatus @default(Scheduled)
+  notes        String?
+  feedback     String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  // Meeting provider for the conference link ("google-meet" | "zoom" | "none")
+  provider     String?
+
+  // Two-way Google Calendar sync metadata
+  externalId   String?         @unique
+  externalEtag String?
+  lastSyncedAt DateTime?
+
+  // EventAttendee[] stored as JSON ({ email, name?, response? })
+  attendees    Json?
+
+  profileId   String
+  profile     Profile @relation(fields: [profileId], references: [id])
+  developerId String?
+  developer   User?   @relation("InterviewDeveloper", fields: [developerId], references: [id])
+
+  @@index([start])
+  @@index([status])
+}
+
+model Goal {
+  id        String     @id @default(cuid())
+  title     String
+  target    Int
+  current   Int        @default(0)
+  unit      String
+  period    GoalPeriod
+  // Goal owner is a free-text label ("BD Team", a person's name, etc.).
+  // We don't FK to User so team-wide goals like "BD Team" stay representable.
+  owner     String
+  dueDate   DateTime
+  status    GoalStatus @default(OnTrack)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([status])
+  @@index([period])
+  @@index([owner])
+}
+
+model ActivityLog {
+  id          String       @id @default(cuid())
+  type        ActivityType
+  description String
+  meta        String?
+  at          DateTime     @default(now())
+  createdAt   DateTime     @default(now())
+
+  // `userName` mirrors the legacy mock shape — see TEAM in lib/mock.ts. We
+  // keep an optional FK so future joins are cheap, but treat the display
+  // name as canonical so system-emitted events ("Auto-followup sent") don't
+  // need a real user row.
+  userName String
+  userId   String?
+  user     User?   @relation("ActivityActor", fields: [userId], references: [id])
+
+  @@index([at])
+  @@index([type])
+  @@index([userName])
+}
+
+model Notification {
+  id    String           @id @default(cuid())
+  title String
+  body  String
+  type  NotificationType
+  read  Boolean          @default(false)
+  at    DateTime         @default(now())
+
+  // Notifications targeted at a single user; null = broadcast / system-wide.
+  userId String?
+  user   User?   @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([at])
+}
+
+model FileItem {
+  id         String   @id @default(cuid())
+  name       String
+  type       FileType
+  // Human-readable size string from the mock data ("182 KB", "1.2 MB"). When
+  // we add real uploads, store byte counts in `sizeBytes` and derive this.
+  size       String
+  sizeBytes  Int?
+  // URL/path to the file in object storage. Nullable for now since the mock
+  // entries are placeholders.
+  url        String?
+  uploadedAt DateTime @default(now())
+
+  // Optional link to a Profile this file belongs to (resume, cover letter…)
+  profileId String?
+  profile   Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  uploadedById String?
+  uploadedBy   User?   @relation("FileUploader", fields: [uploadedById], references: [id])
+
+  @@index([type])
+  @@index([profileId])
+}
+

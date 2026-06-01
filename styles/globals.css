@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-50: #effcfb;
+  --color-brand-100: #c9f5f3;
+  --color-brand-200: #94ebe7;
+  --color-brand-300: #5cd9d3;
+  --color-brand-400: #2cc0bb;
+  --color-brand-500: #14a8a3;
+  --color-brand-600: #0f8a86;
+  --color-brand-700: #0d7377;
+  --color-brand-800: #115e63;
+  --color-brand-900: #114a4d;
+  --color-brand-950: #062f31;
+
+  --color-ink-50: #f8fafc;
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #94a3b8;
+  --color-ink-500: #64748b;
+  --color-ink-600: #475569;
+  --color-ink-700: #334155;
+  --color-ink-800: #1e293b;
+  --color-ink-900: #0f172a;
+  --color-ink-950: #020617;
+
+  --color-success-500: #10b981;
+  --color-warn-500: #f59e0b;
+  --color-danger-500: #ef4444;
+  --color-info-500: #3b82f6;
+
+  --color-bg: #f6f9fb;
+  --color-bg-elev: #ffffff;
+  --color-bg-muted: #eef3f6;
+  --color-border: #e2e8f0;
+  --color-fg: #0f172a;
+  --color-fg-muted: #475569;
+  --color-fg-soft: #64748b;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+  --shadow-pop: 0 8px 24px -6px rgba(15, 23, 42, 0.18);
+
+  --radius-card: 14px;
+}
+
+:where(.dark) {
+  --color-bg: #061417;
+  --color-bg-elev: #0a1f23;
+  --color-bg-muted: #0f2a2f;
+  --color-border: #143036;
+  --color-fg: #e6f1f3;
+  --color-fg-muted: #9bb4b9;
+  --color-fg-soft: #7a9499;
+}
+
+html, body, #__next {
+  height: 100%;
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-fg-soft) 30%, transparent);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-fg-soft) 50%, transparent);
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, #0d7377 0%, #115e63 50%, #062f31 100%);
+}
+
+.brand-gradient-soft {
+  background: linear-gradient(135deg, color-mix(in srgb, #0d7377 12%, transparent) 0%, color-mix(in srgb, #115e63 6%, transparent) 100%);
+}
+
+.glass {
+  background: color-mix(in srgb, var(--color-bg-elev) 80%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.9); }
+}
+.pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in-up { animation: fade-in-up .3s ease-out both; }
